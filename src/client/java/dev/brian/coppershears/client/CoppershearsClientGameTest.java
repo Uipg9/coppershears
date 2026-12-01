@@ -2,6 +2,7 @@ package dev.brian.coppershears.client;
 
 import dev.brian.coppershears.Coppershears;
 import dev.brian.coppershears.ModItems;
+import java.util.List;
 import com.terraformersmc.modmenu.ModMenu;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -16,12 +17,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 
 /**
  * In-game test: boots the client, joins a world and uses the copper shears with real right-clicks
- * (sheep, pumpkin) plus server-side block breaking (leaves loot), then takes screenshots.
+ * (sheep, pumpkin, beehive) plus server-side block breaking (leaves loot) and recipe checks (no copper+iron
+ * repair), then takes screenshots.
  */
 public class CoppershearsClientGameTest implements FabricClientGameTest {
 	private static final BlockPos BLOCK_POS = new BlockPos(3, 101, 5);
@@ -38,11 +43,15 @@ public class CoppershearsClientGameTest implements FabricClientGameTest {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			context.waitTicks(100);
 
-			// registration, identity widening, recipe
+			// registration, item identity, recipe
 			expect(BuiltInRegistries.ITEM.containsKey(Coppershears.id("copper_shears")), "item not registered");
-			expect(new ItemStack(ModItems.COPPER_SHEARS).is(Items.SHEARS), "copper shears should count as shears");
+			// No global ItemStack.is override: only vanilla's own shears checks are widened (see the mixins).
+			expect(!new ItemStack(ModItems.COPPER_SHEARS).is(Items.SHEARS), "copper shears keep their own identity");
 			expect(!new ItemStack(Items.SHEARS).is(ModItems.COPPER_SHEARS), "vanilla shears are not copper shears");
-			expect(!new ItemStack(Items.STICK).is(Items.SHEARS), "stick is not shears");
+			expect(!ItemStack.isSameItem(new ItemStack(ModItems.COPPER_SHEARS), new ItemStack(Items.SHEARS)),
+				"copper and iron shears must not be the same item");
+			expect(!ItemStack.isSameItem(new ItemStack(Items.SHEARS), new ItemStack(ModItems.COPPER_SHEARS)),
+				"iron and copper shears must not be the same item");
 			expect(new ItemStack(ModItems.COPPER_SHEARS).getMaxDamage() == 150, "durability should be 150");
 			expect(new ItemStack(ModItems.COPPER_SHEARS).getDestroySpeed(Blocks.COBWEB.defaultBlockState()) > 1.0F,
 				"copper shears should mine cobweb fast");
@@ -50,6 +59,24 @@ public class CoppershearsClientGameTest implements FabricClientGameTest {
 				.byKey(ResourceKey.create(Registries.RECIPE, Coppershears.id("copper_shears"))).isPresent());
 			expect(recipe, "recipe coppershears:copper_shears missing");
 			pass("registration and recipe");
+
+			// crafting-grid repair: copper + iron must not combine (it used to yield copper shears with 238 uses)
+			String repair = world.getServer().computeOnServer(server -> {
+				ItemStack copper = new ItemStack(ModItems.COPPER_SHEARS);
+				copper.setDamageValue(10);
+				ItemStack iron = new ItemStack(Items.SHEARS);
+				iron.setDamageValue(10);
+				boolean copperFirst = server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,
+					CraftingInput.of(2, 1, List.of(copper, iron)), server.overworld()).isPresent();
+				boolean ironFirst = server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,
+					CraftingInput.of(2, 1, List.of(iron, copper)), server.overworld()).isPresent();
+				boolean copperPair = server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,
+					CraftingInput.of(2, 1, List.of(copper, copper.copy())), server.overworld()).isPresent();
+				return copperFirst + "/" + ironFirst + "/" + copperPair;
+			});
+			expect(repair.equals("false/false/true"),
+				"repair recipe (copper+iron / iron+copper / copper+copper) expected false/false/true, got " + repair);
+			pass("no copper+iron repair merge");
 
 			world.getServer().runCommand("gamemode survival @p");
 			world.getServer().runCommand("fill 0 100 0 8 100 8 stone");
@@ -86,6 +113,20 @@ public class CoppershearsClientGameTest implements FabricClientGameTest {
 				server.overworld().getBlockState(BLOCK_POS).is(Blocks.CARVED_PUMPKIN));
 			expect(carved, "pumpkin should be carved by copper shears");
 			pass("pumpkin carving");
+			world.getServer().runCommand("setblock 3 101 5 air");
+			world.getServer().runCommand("kill @e[type=minecraft:item]");
+
+			// beehive: honey level 5 + copper shears drops honeycomb and empties the hive
+			world.getServer().runCommand("setblock 3 101 5 minecraft:beehive[honey_level=5]");
+			context.getInput().lookAt(BLOCK_POS);
+			context.waitTicks(3);
+			rightClick(context);
+			context.waitTicks(5);
+			expect(countDrops(world, s -> s.is(Items.HONEYCOMB)) > 0, "beehive should drop honeycomb");
+			int honey = world.getServer().computeOnServer(server ->
+				server.overworld().getBlockState(BLOCK_POS).getValue(BeehiveBlock.HONEY_LEVEL));
+			expect(honey == 0, "beehive honey level should reset to 0, was " + honey);
+			pass("beehive honeycomb");
 			world.getServer().runCommand("setblock 3 101 5 air");
 			world.getServer().runCommand("kill @e[type=minecraft:item]");
 

@@ -3,7 +3,10 @@ package dev.brian.coppershears;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Called from {@code ItemStackMixin}; kept outside the mixin package so it can reference mod classes. */
+/**
+ * Called from the targeted {@code stack.is(Items.SHEARS)} wrappers in the mixin package; kept outside it so it
+ * can reference mod classes.
+ */
 public final class CopperShearsHook {
 	private CopperShearsHook() {
 	}

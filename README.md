@@ -10,6 +10,13 @@ Fabric mod for Minecraft 26.3 (Java 25, Mojang names). Requires Fabric API only.
 - Durability **150** (iron shears: 238). Repair with copper ingots on an anvil.
 - Shears sheep, mooshrooms, snow golems, bogged; carves pumpkins; harvests honeycomb; disarms tripwire;
   gets shear drops from leaves, cobweb, grass, vines etc.; mines wool/leaves/cobweb fast; works in dispensers.
+- Copper shears stay their own item: they do not combine with iron shears in the crafting grid, grindstone
+  or anvil. Compatibility comes from small targeted hooks on each vanilla "is this shears?" check (MixinExtras,
+  bundled with Fabric Loader), not from making copper shears pretend to be iron shears everywhere.
+
+## Shopkeeper
+
+If Shopkeeper is installed, Copper Shears (45) appear in the Underground tier. Turn off with `config/coppershears.json` → `"addToShop": false`.
 
 ## Development
 

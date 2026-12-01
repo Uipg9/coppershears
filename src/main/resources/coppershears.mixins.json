@@ -2,8 +2,15 @@
 	"required": true,
 	"package": "dev.brian.coppershears.mixin",
 	"compatibilityLevel": "JAVA_25",
+	"mixinextras": {
+		"minVersion": "0.5.5"
+	},
 	"mixins": [
-		"ItemStackMixin"
+		"EntityMixin",
+		"LeashFenceKnotEntityMixin",
+		"ShearsMobInteractMixin",
+		"ShearsUseItemOnMixin",
+		"TripWireBlockMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

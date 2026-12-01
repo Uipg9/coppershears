@@ -9,6 +9,7 @@ public class Coppershears implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ModConfig.initialize();
 		ModItems.initialize();
 	}
 
