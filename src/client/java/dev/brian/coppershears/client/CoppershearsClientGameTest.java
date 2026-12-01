@@ -121,10 +121,16 @@ public class CoppershearsClientGameTest implements FabricClientGameTest {
 			context.getInput().lookAt(BLOCK_POS);
 			context.waitTicks(3);
 			rightClick(context);
-			context.waitTicks(5);
-			expect(countDrops(world, s -> s.is(Items.HONEYCOMB)) > 0, "beehive should drop honeycomb");
-			int honey = world.getServer().computeOnServer(server ->
-				server.overworld().getBlockState(BLOCK_POS).getValue(BeehiveBlock.HONEY_LEVEL));
+			// Poll: in Copper Pack eight mods' tests share one client and the server can lag behind.
+			int honey = 5;
+			int combs = 0;
+			for (int t = 0; t < 40 && (combs == 0 || honey != 0); t++) {
+				context.waitTicks(1);
+				combs = countDrops(world, s -> s.is(Items.HONEYCOMB));
+				honey = world.getServer().computeOnServer(server ->
+					server.overworld().getBlockState(BLOCK_POS).getValue(BeehiveBlock.HONEY_LEVEL));
+			}
+			expect(combs > 0, "beehive should drop honeycomb");
 			expect(honey == 0, "beehive honey level should reset to 0, was " + honey);
 			pass("beehive honeycomb");
 			world.getServer().runCommand("setblock 3 101 5 air");
